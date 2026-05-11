@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.playtomind.tsswitcher"
+    namespace = "com.playtomind.tsinform"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.playtomind.tsswitcher"
+        applicationId = "com.playtomind.tsinform"
         minSdk = 26 // Android 8.0 (согласно ТЗ)
         targetSdk = 34
         versionCode = 1
@@ -81,11 +81,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
-
-    // Jetpack Glance (Библиотека для виджетов)
-    implementation("androidx.glance:glance-appwidget:1.1.0")
-
-    // DataStore (Хранилище состояний, которое требует Glance)
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
 }
 

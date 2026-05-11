@@ -1,4 +1,4 @@
-package com.playtomind.tsswitcher
+package com.playtomind.tsinform
 
 import org.junit.Test
 

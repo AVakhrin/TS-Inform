@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Магическое системное скругление для S25 -->
+    <dimen name="icon_body_size">60dp</dimen>
+    <!-- Здесь это разрешено и будет работать правильно -->
     <dimen name="widget_corner_radius">@android:dimen/system_app_widget_background_radius</dimen>
 </resources>

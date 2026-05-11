@@ -1,4 +1,4 @@
-package com.playtomind.tsswitcher
+package com.playtomind.tsinform
 
 import android.Manifest
 import android.content.BroadcastReceiver

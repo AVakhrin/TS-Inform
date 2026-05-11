@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="icon_body_size">56dp</dimen>
+    <dimen name="icon_body_size">60dp</dimen>
+    <!-- Безопасное значение для Android < 12 -->
     <dimen name="widget_corner_radius">16dp</dimen>
 </resources>
