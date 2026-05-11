@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group android:translateX="22" android:translateY="22" android:scaleX="2.5" android:scaleY="2.5">
+        <!-- Полупрозрачная точка (будет блеклой в монохроме) -->
+        <path
+            android:fillColor="#000000"
+            android:fillAlpha="0.4"
+            android:pathData="M5,12m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0"/>
+
+        <!-- Полностью непрозрачная стрелка (будет яркой) -->
+        <path
+            android:strokeColor="#000000"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M11,12h9 M17,9l3,3l-3,3"/>
+    </group>
+</vector>

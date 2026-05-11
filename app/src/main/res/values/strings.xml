@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">TS Switcher</string>
+    <string name="desc_status_icon">Индикатор состояния Tailscale VPN</string>
+</resources>

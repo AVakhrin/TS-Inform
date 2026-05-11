@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Цвет будет меняться из кода (Мята/Слоновая кость) -->
+    <solid android:color="#FDFDF5" />
+    <!-- Радиус будет меняться СИСТЕМОЙ (Круг/Квадрат/Сквиркл) -->
+    <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+</shape>

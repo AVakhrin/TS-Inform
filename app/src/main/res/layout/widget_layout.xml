@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <!-- ВОТ ЗДЕСЬ мы применяем наши системные размеры -->
+    <FrameLayout
+        android:id="@+id/widget_root"
+        android:layout_width="@dimen/icon_body_size"
+        android:layout_height="@dimen/icon_body_size"
+        android:background="@drawable/widget_shape"
+        android:clipToOutline="true">
+
+        <ImageView
+            android:id="@+id/widget_icon"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_status_off"
+            android:contentDescription="@string/desc_status_icon" />
+    </FrameLayout>
+
+    <!-- Подпись, которая всегда будет под "шариком" -->
+    <TextView
+        android:id="@+id/widget_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="TS-Inform"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="11sp"
+        android:singleLine="true"
+        android:shadowColor="#80000000"
+        android:shadowDx="1"
+        android:shadowDy="1"
+        android:shadowRadius="1" />
+</LinearLayout>

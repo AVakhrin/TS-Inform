@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg_active">#4A6B52</color> <!-- Темная мята -->
+    <color name="widget_bg_inactive">#2C2C2C</color> <!-- Темный уголь -->
+</resources>

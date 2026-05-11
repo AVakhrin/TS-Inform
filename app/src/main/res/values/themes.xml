@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Базовая тема приложения -->
+    <style name="Theme.TSSwitcher" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Здесь позже настроим цвета из брендбука Mind/Mint -->
+        <item name="colorPrimary">#8DBB94</item>
+        <item name="android:windowBackground">#FDFDF5</item>
+    </style>
+</resources>
