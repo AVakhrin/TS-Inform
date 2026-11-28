@@ -13,6 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+keystore.properties
+release.jks
 /app/build/
 /app/release/
 /app/debug/

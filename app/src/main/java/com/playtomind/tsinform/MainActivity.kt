@@ -1,12 +1,10 @@
 package com.playtomind.tsinform
 
 import android.Manifest
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -15,11 +13,23 @@ import android.os.Bundle
 import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,55 +43,122 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         checkPermissions()
-        ContextCompat.startForegroundService(this, Intent(this, VpnMonitorService::class.java))
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, VpnMonitorService::class.java))
+        } catch (_: Exception) { }
 
         setContent {
             val ivoryBg = Color(0xFFFDFDF5)
             val accentGreen = Color(0xFF8DBB94)
             var logText by remember { mutableStateOf("SCANNING...") }
 
-            LaunchedEffect(Unit) {
+            DisposableEffect(Unit) {
                 val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
                 val refresh = { logText = getInfo(cm) }
                 val callback = object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(n: Network) = refresh()
-                    override fun onLost(n: Network) = refresh()
-                    override fun onLinkPropertiesChanged(n: Network, lp: android.net.LinkProperties) = refresh()
+                    override fun onAvailable(network: Network) = refresh()
+                    override fun onLost(network: Network) = refresh()
+                    override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = refresh()
                 }
-                cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN).build(), callback)
-                val filter = IntentFilter("android.net.conn.CONNECTIVITY_CHANGE")
-                val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) = refresh() }
-                if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, RECEIVER_EXPORTED) else registerReceiver(receiver, filter)
+
+                val request = NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+                    .build()
+
+                try {
+                    cm.registerNetworkCallback(request, callback)
+                } catch (_: Exception) { }
+
                 refresh()
+
+                onDispose {
+                    try {
+                        cm.unregisterNetworkCallback(callback)
+                    } catch (_: Exception) { }
+                }
             }
 
             Surface(modifier = Modifier.fillMaxSize(), color = ivoryBg) {
-                Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(48.dp))
-                    Text(text = buildAnnotatedString {
-                        withStyle(SpanStyle(Color.Black, fontWeight = FontWeight.Bold)) { append("PlayTo") }
-                        withStyle(SpanStyle(accentGreen, fontWeight = FontWeight.Bold)) { append("Mind") }
-                    }, fontSize = 32.sp)
-                    Text("TS-INFORM V 1.0", color = Color.Black, fontSize = 12.sp, letterSpacing = 2.sp)
-                    Spacer(modifier = Modifier.weight(1f))
-                    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F0))) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("DIAGNOSTIC_LOG", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                            Text(logText, color = Color.Black, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                ) {
+                    val isSmallHeight = this.maxHeight < 500.dp
+                    val verticalPadding = if (isSmallHeight) 8.dp else 24.dp
+                    val titleSize = if (isSmallHeight) 24.sp else 32.sp
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(vertical = verticalPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // Header section
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Spacer(modifier = Modifier.height(if (isSmallHeight) 8.dp else 24.dp))
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(Color.Black, fontWeight = FontWeight.Bold)) { append("PlayTo") }
+                                    withStyle(SpanStyle(accentGreen, fontWeight = FontWeight.Bold)) { append("Mind") }
+                                },
+                                fontSize = titleSize
+                            )
+                            Text(
+                                text = "TS-INFORM V 1.0",
+                                color = Color.Black,
+                                fontSize = 12.sp,
+                                letterSpacing = 2.sp
+                            )
                         }
-                    }
-                    Spacer(modifier = Modifier.weight(1.2f))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("© 2026 PlayToMind. All rights reserved.", color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Center)
-                        Text("Licensed under the Apache License, Version 2.0", color = Color.Black, fontSize = 10.sp, textAlign = TextAlign.Center)
+
+                        // Diagnostic Card section
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F0))
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "DIAGNOSTIC_LOG",
+                                    color = Color.Black,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = logText,
+                                    color = Color.Black,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+
+                        // Footer section
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "© 2026 PlayToMind. All rights reserved.",
+                                color = Color.Gray,
+                                fontSize = 11.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "Licensed under the Apache License, Version 2.0",
+                                color = Color.Black,
+                                fontSize = 10.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
@@ -91,18 +168,30 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun getInfo(cm: ConnectivityManager): String {
         val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-        val isIgnored = (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
-        val vpn = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
-        return if (vpn != null) {
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        val isIgnored = powerManager.isIgnoringBatteryOptimizations(packageName)
+        val vpn = cm.allNetworks.firstOrNull {
+            cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        }
+
+        val statusText = if (vpn != null) {
             val lp = cm.getLinkProperties(vpn)
-            "STATUS: ${if (lp?.routes?.any { it.isDefaultRoute } == true) "ACTIVE (EXIT_NODE)" else "ACTIVE (LOCAL)"}\nBATTERY: ${if (isIgnored) "OK" else "RESTRICTED"}\nLAST UPDATE: $time"
-        } else "STATUS: DISCONNECTED\nBATTERY: ${if (isIgnored) "OK" else "RESTRICTED"}\nLAST UPDATE: $time"
+            if (lp?.routes?.any { it.isDefaultRoute } == true) "ACTIVE (EXIT_NODE)" else "ACTIVE (LOCAL)"
+        } else {
+            "DISCONNECTED"
+        }
+
+        val batteryText = if (isIgnored) "OK" else "RESTRICTED"
+
+        return "STATUS: $statusText\nBATTERY: $batteryText\nLAST UPDATE: $time"
     }
 
     private fun checkPermissions() {
-        val p = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= 33) p.add(Manifest.permission.POST_NOTIFICATIONS)
-        p.add(Manifest.permission.ACCESS_NETWORK_STATE)
-        ActivityCompat.requestPermissions(this, p.toTypedArray(), 101)
+        val permissions = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        permissions.add(Manifest.permission.ACCESS_NETWORK_STATE)
+        ActivityCompat.requestPermissions(this, permissions.toTypedArray(), 101)
     }
 }

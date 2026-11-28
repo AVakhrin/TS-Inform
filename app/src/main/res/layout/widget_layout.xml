@@ -12,7 +12,9 @@
         android:id="@+id/widget_icon_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:clickable="true"
+        android:focusable="true">
 
         <!-- Слой фона (Хамелеон) -->
         <ImageView
@@ -30,15 +32,6 @@
             android:layout_height="match_parent"
             android:scaleType="fitCenter"
             android:layout_gravity="center" />
-
-        <!-- Невидимая область клика на весь контейнер -->
-        <ImageView
-            android:id="@+id/widget_click_area"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clickable="true"
-            android:focusable="true"
-            android:src="@android:color/transparent" />
     </FrameLayout>
 
     <TextView
