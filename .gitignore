@@ -23,3 +23,6 @@ release.jks
 
 # Локальные dev-скрипты (не для репозитория)
 /scripts/release-stats.sh
+
+# Промо-материалы
+/promo/
