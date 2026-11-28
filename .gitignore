@@ -20,3 +20,6 @@ release.jks
 /app/debug/
 *.apk
 *.aab
+
+# Локальные dev-скрипты (не для репозитория)
+/scripts/release-stats.sh
