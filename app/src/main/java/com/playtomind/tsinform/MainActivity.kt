@@ -80,8 +80,8 @@ class MainActivity : ComponentActivity() {
                     }
                     Spacer(modifier = Modifier.weight(1.2f))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("© 2026 PlayToMind. Все права защищены.", color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Center)
-                        Text("Использование кода регулируется лицензией Apache 2.0", color = Color.Black, fontSize = 10.sp, textAlign = TextAlign.Center)
+                        Text("© 2026 PlayToMind. All rights reserved.", color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Center)
+                        Text("Licensed under the Apache License, Version 2.0", color = Color.Black, fontSize = 10.sp, textAlign = TextAlign.Center)
                     }
                 }
             }

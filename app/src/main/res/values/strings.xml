@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">TS-Inform</string>
-    <string name="desc_status_icon">Индикатор состояния Tailscale VPN</string>
+    <string name="desc_status_icon">Tailscale VPN status indicator</string>
 </resources>

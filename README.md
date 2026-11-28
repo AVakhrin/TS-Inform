@@ -1,33 +1,50 @@
-## TS-Inform
-TS-Inform — это интеллектуальный виджет-информер для ОС Android, разработанный специально для пользователей VPN-сервиса Tailscale. Проект воплощает философию PlayToMind: создание инструментов, которые не только решают технические задачи, но и берегут здоровье пользователя за счет выверенной эргономики и визуальной гигиены.
-## 🚀 Основные возможности
+# TS-Inform 🟢
 
-* Adaptive Theme Support: Виджет — «хамелеон». Благодаря динамическому захвату системной маски (AdaptiveIconDrawable), он принимает ту же форму, что и иконки вашей текущей темы (круг, сквиркл или квадрат).
-* Intelligent Status Tracking:
-  * ⚪ Disconnected: VPN выключен.
-  * 🟢 Active (Local): VPN активен (локальная сеть).
-  * ↗️ Active (Exit Node): Активен выходной узел (полное туннелирование).
-* Smart Navigation:
-  * Если мониторинг не запущен — клик открывает панель диагностики.
-  * Если мониторинг активен — клик мгновенно переводит в приложение Tailscale.
-* Visual Hygiene: Цветовая палитра на основе оттенков Ivory (слоновая кость) и Mint (мята) минимизирует нагрузку на зрение и предотвращает усталость глаз при частом взаимодействии с устройством.
+**TS-Inform** is an intelligent Android home screen widget designed specifically for [Tailscale](https://tailscale.com/) VPN users. Created with the *PlayToMind* philosophy: building tools that solve technical needs while maintaining visual elegance and minimal system overhead.
 
-## 🛠 Технический стек
+---
 
-* Язык: Kotlin
-* UI: Jetpack Compose (Main App) & RemoteViews (Widget)
-* Архитектура: Foreground Service (API 34+ compatible)
-* Графика: Canvas API для программной отрисовки адаптивных битмапов
-* Совместимость: Android 8.0 (API 26) и выше. Оптимизировано для Samsung One UI 6.1 (Android 14).
+## 🚀 Key Features
 
-## 📦 Установка и настройка
+* **Adaptive Theme Matching:** Dynamic system icon mask capturing (`AdaptiveIconDrawable`). The widget automatically matches the exact shape of your launcher's theme (circle, squircle, teardrop, or rounded square).
+* **Intelligent Status Tracking:**
+  * ⚪ **Disconnected:** VPN is inactive.
+  * 🟢 **Active (Local):** VPN is connected in local / split-tunnel mode.
+  * ↗️ **Active (Exit Node):** Exit Node is active (full traffic tunneling).
+* **Smart Navigation:**
+  * One tap on the widget instantly launches the official Tailscale app (`com.tailscale.ipn`).
+* **Zero Battery Drain:** Uses Android's native `ConnectivityManager.NetworkCallback` instead of aggressive background polling.
+* **Visual Hygiene:** Styled with soft Ivory and Mint palettes to minimize eye fatigue during frequent device interactions.
 
-1. Скомпилируйте проект и установите APK на устройство.
-2. Откройте приложение TS-Inform и предоставьте разрешение на уведомления (необходимо для работы фонового мониторинга на Android 13+).
-3. Важно: В настройках системы установите для приложения режим «Battery: Unrestricted» (Неограниченно), чтобы система не останавливала мониторинг.
-4. Добавьте виджет на главный экран.
+---
 
-## 📄 Лицензия
-Использование программного кода регулируется лицензией Apache 2.0.
+## 🛠 Technical Stack
 
-© 2026 PlayToMind Studio. Все права защищены.
+* **Language:** Kotlin
+* **UI:** Jetpack Compose (Diagnostic Screen) & RemoteViews (Home Screen Widget)
+* **Architecture:** Foreground Service (`VpnMonitorService`), Android 14+ / API 34 compatible
+* **Graphics:** Canvas API for dynamic adaptive bitmap rendering
+* **Min SDK:** Android 8.0 (API 26+)
+
+---
+
+## 📦 Installation & Setup
+
+1. Build the APK or download from Releases and install on your Android device.
+2. Open **TS-Inform** and grant **Notification Permission** (required for background VPN monitoring on Android 13+).
+3. **Important:** Disable battery optimization for TS-Inform (`Settings -> Apps -> TS-Inform -> Battery -> Unrestricted`) so Android doesn't kill the background monitoring service.
+4. Add the **TS-Inform** widget to your Home Screen.
+
+---
+
+## ⚠️ Disclaimer
+
+*Tailscale is a registered trademark of Tailscale Inc. TS-Inform is an independent open-source tool and is not affiliated with, associated with, endorsed by, or sponsored by Tailscale Inc.*
+
+---
+
+## 📄 License
+
+Distributed under the **Apache License 2.0**. See `LICENSE` for details.
+
+© 2026 PlayToMind Studio. All rights reserved.
