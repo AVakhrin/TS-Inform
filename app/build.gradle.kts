@@ -3,8 +3,8 @@ import java.io.FileInputStream
 import com.android.build.api.variant.impl.VariantOutputImpl
 
 // Единый источник версии: используется и в манифесте, и в имени APK
-val appVersionName = "1.0"
-val appVersionCode = 1
+val appVersionName = "1.0.1"
+val appVersionCode = 2
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {

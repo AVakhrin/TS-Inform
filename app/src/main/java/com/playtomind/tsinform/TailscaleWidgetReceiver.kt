@@ -16,47 +16,76 @@
 
 package com.playtomind.tsinform
 
-import android.app.ActivityManager
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.widget.RemoteViews
+import android.os.Bundle
+import android.util.Log
 import androidx.core.content.ContextCompat
 
+/**
+ * Точка входа виджета.
+ *
+ * 1. Состояние рисуется синхронно здесь же — виджет обязан выглядеть правильно
+ *    сразу после добавления, перезагрузки и обновления пакета.
+ * 2. Дополнительно пытаемся поднять сервис-вотчдог: он умеет обновлять виджет
+ *    в реальном времени, пока живёт.
+ */
 class TailscaleWidgetReceiver : AppWidgetProvider() {
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (appWidgetId in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.widget_layout)
-
-            try {
-                val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                val iconSize = activityManager.launcherLargeIconSize
-                val bitmap = WidgetIconUtils.createWidgetBackgroundBitmap(context, iconSize)
-                views.setImageViewBitmap(R.id.widget_mask_bg, bitmap)
-            } catch (_: Exception) {
-                views.setImageViewResource(R.id.widget_mask_bg, R.mipmap.ic_launcher)
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_USER_UNLOCKED -> {
+                Log.i(WidgetRenderer.TAG, "system event: ${intent.action}")
+                WidgetRenderer.renderAll(context, force = true)
+                startMonitorService(context)
             }
 
-            views.setTextViewText(R.id.widget_label, context.getString(R.string.app_name))
-
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                0,
-                launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_icon_container, pendingIntent)
-
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+            else -> super.onReceive(context, intent)
         }
+    }
 
-        // Запуск сервиса для немедленного обновления статуса VPN в виджете
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        Log.i(WidgetRenderer.TAG, "onUpdate: ids=${appWidgetIds.toList()}")
+        WidgetRenderer.renderAll(context, force = true)
+        startMonitorService(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        Log.i(WidgetRenderer.TAG, "onEnabled")
+        WidgetRenderer.renderAll(context, force = true)
+        startMonitorService(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        // изменение размера / смена темы лаунчера
+        WidgetRenderer.renderAll(context, force = true)
+    }
+
+    private fun startMonitorService(context: Context) {
         try {
-            ContextCompat.startForegroundService(context, Intent(context, VpnMonitorService::class.java))
-        } catch (_: Exception) { }
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, VpnMonitorService::class.java)
+            )
+            Log.i(WidgetRenderer.TAG, "foreground service requested")
+        } catch (e: Exception) {
+            // На Android 12+ запуск FGS из broadcast может быть запрещён.
+            // Не критично: состояние уже отрисовано синхронно, а раз в 30 минут
+            // виджет всё равно перерисует система по updatePeriodMillis.
+            Log.w(WidgetRenderer.TAG, "cannot start foreground service: ${e.javaClass.simpleName}", e)
+        }
     }
 }

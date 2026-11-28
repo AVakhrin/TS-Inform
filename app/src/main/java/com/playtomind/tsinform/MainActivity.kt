@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
 
             DisposableEffect(Unit) {
                 val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-                val refresh = { logText = getInfo(cm) }
+                val refresh = { logText = getInfo() }
                 val callback = object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) = refresh()
                     override fun onLost(network: Network) = refresh()
@@ -181,22 +181,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun getInfo(cm: ConnectivityManager): String {
+    private fun getInfo(): String {
         val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         val isIgnored = powerManager.isIgnoringBatteryOptimizations(packageName)
-        val vpn = cm.allNetworks.firstOrNull {
-            cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-        }
 
-        val statusText = if (vpn != null) {
-            val lp = cm.getLinkProperties(vpn)
-            if (lp?.routes?.any { it.isDefaultRoute } == true) "ACTIVE (EXIT_NODE)" else "ACTIVE (LOCAL)"
-        } else {
-            "DISCONNECTED"
-        }
-
+        val statusText = VpnStatus.label(VpnStatus.detect(this))
         val batteryText = if (isIgnored) "OK" else "RESTRICTED"
 
         return "STATUS: $statusText\nBATTERY: $batteryText\nLAST UPDATE: $time"

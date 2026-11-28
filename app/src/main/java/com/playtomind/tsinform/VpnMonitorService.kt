@@ -18,10 +18,7 @@ package com.playtomind.tsinform
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -31,134 +28,162 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
-import android.widget.RemoteViews
+import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Держит виджет в актуальном состоянии, пока приложение работает в фоне.
+ *
+ * Сигналы об изменениях сети складываются в conflated-канал: серия быстрых
+ * событий сворачивается в одно обновление, но финальное состояние не теряется
+ * (прежняя реализация отменяла Job и могла «застрять» на устаревшем статусе).
+ */
 class VpnMonitorService : Service() {
+
     private val scope = MainScope()
     private val channelId = "vpn_monitor_channel"
 
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private var updateJob: Job? = null
+    private val updateSignal = Channel<Unit>(Channel.CONFLATED)
+    private val callbacks = mutableListOf<ConnectivityManager.NetworkCallback>()
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        startInForeground()
+        registerNetworkMonitor()
+
+        // 1. Событийная обновляйка: коллбэки дают мгновенную реакцию.
+        scope.launch {
+            while (true) {
+                updateSignal.receive()
+                delay(RENDER_DELAY_MS) // даём системе «досчитать» состояние сети
+                WidgetRenderer.renderAll(this@VpnMonitorService) // без force: неизменное состояние не перерисовываем
+            }
+        }
+
+        // 2. Страховочный опрос: на части прошивок (проверено на One UI) событие
+        //    о появлении VPN-сети коллбэку не приходит вообще. Раз в 3 секунды
+        //    сверяем состояние — перерисовка происходит только при изменении.
+        scope.launch {
+            while (true) {
+                delay(POLL_INTERVAL_MS)
+                WidgetRenderer.renderAll(this@VpnMonitorService)
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.i(WidgetRenderer.TAG, "onStartCommand: startId=$startId")
+        updateSignal.trySend(Unit)
+        return START_STICKY
+    }
+
+    private fun startInForeground() {
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("TS-Inform")
+            .setContentTitle(getString(R.string.app_name))
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOngoing(true)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
         } else {
-            startForeground(1, notification)
+            startForeground(NOTIFICATION_ID, notification)
         }
-
-        registerNetworkMonitor()
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        updateWidgets()
-        return START_STICKY
     }
 
     private fun registerNetworkMonitor() {
-        if (networkCallback != null) return
-
         val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-        val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
-            .build()
 
+        // 1. Любая сеть: так мы гарантированно видим появление и исчезновение VPN.
+        //    Фильтр по TRANSPORT_VPN в одиночку ненадёжен: у Tailscale такой
+        //    коллбэк может не прислать onAvailable для уже подключённой сети.
+        val anyRequest = NetworkRequest.Builder().build()
+
+        val anyCallback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                Log.i(WidgetRenderer.TAG, "[any] onAvailable $network vpn=${isVpn(cm, network)}")
+                updateSignal.trySend(Unit)
+            }
+
+            override fun onLost(network: Network) {
+                Log.i(WidgetRenderer.TAG, "[any] onLost $network")
+                updateSignal.trySend(Unit)
+            }
+
+            override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) {
+                if (!isVpn(cm, network)) return
+                Log.i(WidgetRenderer.TAG, "[any] vpn routes changed: ${lp.routes.size}")
+                updateSignal.trySend(Unit)
+            }
+        }
+        register(cm, anyRequest, "any", anyCallback)
+
+        // 2. Смена сети по умолчанию — ловит переход «local → exit node» и обратно,
+        //    когда сама VPN-сеть никуда не исчезает.
+        registerDefault(cm)
+    }
+
+    private fun isVpn(cm: ConnectivityManager, network: Network): Boolean =
+        cm.getNetworkCapabilities(network)
+            ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+
+    private fun register(
+        cm: ConnectivityManager,
+        request: NetworkRequest,
+        name: String,
+        callback: ConnectivityManager.NetworkCallback
+    ) {
+        try {
+            cm.registerNetworkCallback(request, callback)
+            callbacks += callback
+            Log.i(WidgetRenderer.TAG, "registered callback: $name")
+        } catch (e: Exception) {
+            Log.e(WidgetRenderer.TAG, "cannot register callback: $name", e)
+        }
+    }
+
+    private fun registerDefault(cm: ConnectivityManager) {
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = updateWidgets()
-            override fun onLost(network: Network) = updateWidgets()
-            override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) = updateWidgets()
+            override fun onAvailable(network: Network) {
+                Log.i(WidgetRenderer.TAG, "[default] onAvailable $network")
+                updateSignal.trySend(Unit)
+            }
+
+            override fun onLost(network: Network) {
+                Log.i(WidgetRenderer.TAG, "[default] onLost $network")
+                updateSignal.trySend(Unit)
+            }
         }
 
         try {
-            cm.registerNetworkCallback(request, callback)
-            networkCallback = callback
-        } catch (_: Exception) { }
+            cm.registerDefaultNetworkCallback(callback)
+            callbacks += callback
+            Log.i(WidgetRenderer.TAG, "registered callback: default")
+        } catch (e: Exception) {
+            Log.e(WidgetRenderer.TAG, "cannot register callback: default", e)
+        }
     }
 
     private fun unregisterNetworkMonitor() {
-        networkCallback?.let { callback ->
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        callbacks.forEach { callback ->
             try {
-                val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
                 cm.unregisterNetworkCallback(callback)
-            } catch (_: Exception) { }
-            networkCallback = null
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun updateWidgets() {
-        updateJob?.cancel()
-        updateJob = scope.launch {
-            delay(500) // Сокращенный безопасный дебаунс 500мс
-            val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-            val vpnNet = cm.allNetworks.firstOrNull {
-                cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-            }
-
-            val status = if (vpnNet == null) 0
-            else if (cm.getLinkProperties(vpnNet)?.routes?.any { it.isDefaultRoute } == true) 2
-            else 1
-
-            val statusColor = ContextCompat.getColor(
-                this@VpnMonitorService,
-                if (status >= 1) R.color.widget_bg_active else R.color.widget_bg_inactive
-            )
-
-            val density = resources.displayMetrics.density
-            val iconSizePx = (56 * density).toInt()
-            val themedBg = WidgetIconUtils.createStatusBitmap(this@VpnMonitorService, statusColor, iconSizePx)
-
-            val iconRes = when (status) {
-                2 -> R.drawable.ic_status_exit
-                1 -> R.drawable.ic_status_on
-                else -> R.drawable.ic_status_off
-            }
-
-            val manager = AppWidgetManager.getInstance(this@VpnMonitorService)
-            val provider = ComponentName(this@VpnMonitorService, TailscaleWidgetReceiver::class.java)
-            val ids = manager.getAppWidgetIds(provider)
-
-            ids.forEach { id ->
-                val views = RemoteViews(packageName, R.layout.widget_layout)
-                views.setImageViewBitmap(R.id.widget_mask_bg, themedBg)
-                views.setImageViewResource(R.id.widget_icon, iconRes)
-                views.setTextViewText(R.id.widget_label, getString(R.string.app_name))
-
-                val dynamicPadding = (themedBg.width * 0.15).toInt()
-                views.setViewPadding(R.id.widget_icon, dynamicPadding, dynamicPadding, dynamicPadding, dynamicPadding)
-
-                val launchIntent = packageManager.getLaunchIntentForPackage("com.tailscale.ipn")?.apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                }
-
-                if (launchIntent != null) {
-                    val pi = PendingIntent.getActivity(
-                        this@VpnMonitorService,
-                        555,
-                        launchIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    views.setOnClickPendingIntent(R.id.widget_icon_container, pi)
-                }
-
-                manager.updateAppWidget(id, views)
+            } catch (e: Exception) {
+                Log.w(WidgetRenderer.TAG, "unregister failed", e)
             }
         }
+        callbacks.clear()
     }
 
     private fun createNotificationChannel() {
@@ -171,8 +196,15 @@ class VpnMonitorService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        Log.i(WidgetRenderer.TAG, "service destroyed")
         unregisterNetworkMonitor()
-        updateJob?.cancel()
+        updateSignal.close()
         scope.cancel()
+    }
+
+    private companion object {
+        const val NOTIFICATION_ID = 1
+        const val RENDER_DELAY_MS = 120L
+        const val POLL_INTERVAL_MS = 3_000L
     }
 }
