@@ -1,5 +1,10 @@
 import java.util.Properties
 import java.io.FileInputStream
+import com.android.build.api.variant.impl.VariantOutputImpl
+
+// Единый источник версии: используется и в манифесте, и в имени APK
+val appVersionName = "1.0"
+val appVersionCode = 1
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
@@ -21,8 +26,8 @@ android {
         applicationId = "com.playtomind.tsinform"
         minSdk = 26 // Android 8.0 (согласно ТЗ)
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -70,6 +75,21 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+/**
+ * Человекопонятные имена выходных файлов:
+ *   TS-Inform-1.0-release.apk
+ *   TS-Inform-1.0-debug.apk
+ */
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.forEach { output ->
+            (output as? VariantOutputImpl)?.outputFileName?.set(
+                "TS-Inform-$appVersionName-${variant.buildType}.apk"
+            )
         }
     }
 }
